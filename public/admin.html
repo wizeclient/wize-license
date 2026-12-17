@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wize Admin</title>
+  <style>
+    :root { --bg:#0f1217; --panel:#171b22; --muted:#8b96a8; --text:#e8edf5; --line:#2a3140; --accent:#7cb7ff; --danger:#ff7a7a; --ok:#7dffb2; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Inter, Segoe UI, Arial, sans-serif; background:var(--bg); color:var(--text); }
+    .wrap { max-width: 1400px; margin: 24px auto; padding: 0 16px; }
+    h1 { margin: 0 0 16px; font-size: 24px; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; align-items:end; }
+    label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; }
+    input { background:#0f131a; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px 12px; min-width:220px; }
+    button { background:#223049; color:var(--text); border:1px solid #35507a; border-radius:8px; padding:10px 14px; cursor:pointer; }
+    button:hover { background:#2a3c5a; }
+    button.danger { background:#3a1f24; border-color:#6b3038; color:#ffd7d7; }
+    .tabs { display:flex; gap:8px; margin-bottom:12px; }
+    .tab { padding:10px 14px; border-radius:8px; border:1px solid var(--line); background:#141922; cursor:pointer; }
+    .tab.active { background:#223049; border-color:#35507a; }
+    table { width:100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding:10px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+    th { color:var(--muted); font-weight:600; }
+    .muted { color:var(--muted); }
+    .mono { font-family: Consolas, monospace; font-size:12px; }
+    .status { margin-top:8px; color:var(--muted); min-height:20px; }
+    .ok { color: var(--ok); }
+    .err { color: var(--danger); }
+    .hidden { display:none; }
+    .keybox { margin-top:12px; padding:12px; background:#10151d; border:1px solid var(--line); border-radius:8px; }
+    .warn { margin-top:8px; font-size:12px; color:#f2c98a; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Wize Admin</h1>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="adminKey">Admin Key</label>
+          <input id="adminKey" type="password" placeholder="X-Admin-Key" />
+        </div>
+        <div>
+          <button id="saveKeyBtn">Сохранить ключ</button>
+          <button id="refreshBtn">Обновить</button>
+        </div>
+      </div>
+      <div class="warn">Ключ хранится только в sessionStorage и будет очищен при закрытии вкладки.</div>
+      <div id="globalStatus" class="status"></div>
+      <div id="truncatedWarning" class="warn hidden">Показан не полный список: в KV больше данных, чем удалось просканировать за один запрос.</div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="keys">Ключи</button>
+      <button class="tab" data-tab="sessions">Сессии</button>
+    </div>
+
+    <div id="tab-keys">
+      <div class="card">
+        <h3 style="margin-top:0">Создать ключ</h3>
+        <div class="row">
+          <div>
+            <label for="module">Module</label>
+            <input id="module" value="HelloModule" />
+          </div>
+          <div>
+            <label for="expires">Expires (datetime)</label>
+            <input id="expires" type="datetime-local" />
+          </div>
+          <div>
+            <label for="hwid">HWID (optional)</label>
+            <input id="hwid" placeholder="hwid" />
+          </div>
+          <div>
+            <label for="maxSessions">Max sessions</label>
+            <input id="maxSessions" type="number" min="1" max="100" value="1" />
+          </div>
+          <div>
+            <button id="createBtn">Создать</button>
+          </div>
+        </div>
+        <div id="createStatus" class="status"></div>
+        <div id="createdKeyBox" class="keybox hidden">
+          <div><span class="muted">licenseId:</span> <span id="createdLicenseId" class="mono"></span></div>
+          <div style="margin-top:6px"><span class="muted">key (показан один раз):</span> <span id="createdKey" class="mono"></span></div>
+          <div style="margin-top:10px"><button id="copyKeyBtn">Скопировать ключ</button></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Лицензии</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>licenseId</th>
+              <th>keyHash</th>
+              <th>hwidHash</th>
+              <th>expires</th>
+              <th>modules</th>
+              <th>banned</th>
+              <th>activeSessions</th>
+              <th>maxSessions</th>
+              <th>action</th>
+            </tr>
+          </thead>
+          <tbody id="licensesBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="tab-sessions" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0">Активные сессии</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>jti</th>
+              <th>licenseId</th>
+              <th>hwidHash</th>
+              <th>ip</th>
+              <th>lastSeen</th>
+              <th>exp</th>
+              <th>active</th>
+              <th>action</th>
+            </tr>
+          </thead>
+          <tbody id="sessionsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const adminKeyInput = document.getElementById('adminKey');
+    const globalStatus = document.getElementById('globalStatus');
+    const createStatus = document.getElementById('createStatus');
+    const licensesBody = document.getElementById('licensesBody');
+    const sessionsBody = document.getElementById('sessionsBody');
+    const createdKeyBox = document.getElementById('createdKeyBox');
+    const createdKeyEl = document.getElementById('createdKey');
+    const createdLicenseIdEl = document.getElementById('createdLicenseId');
+    const truncatedWarning = document.getElementById('truncatedWarning');
+
+    function getKey() { return sessionStorage.getItem('wize_admin_key') || ''; }
+    function setKey(v) { sessionStorage.setItem('wize_admin_key', v); }
+    function short(v) { if (!v) return ''; return v.length > 16 ? v.slice(0, 8) + '...' + v.slice(-6) : v; }
+    function fmtTime(ms) { if (!ms) return ''; const d = new Date(ms); return isNaN(d.getTime()) ? String(ms) : d.toLocaleString(); }
+    function fmtEpochSec(sec) { if (!sec) return ''; return fmtTime(sec * 1000); }
+
+    function setStatus(el, msg, ok) {
+      el.textContent = msg || '';
+      el.className = 'status ' + (ok === true ? 'ok' : ok === false ? 'err' : '');
+    }
+
+    async function api(path, options) {
+      const key = getKey();
+      const headers = Object.assign({ 'Content-Type': 'application/json', 'X-Admin-Key': key }, (options && options.headers) || {});
+      const res = await fetch(path, Object.assign({}, options, { headers }));
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = { ok: false, reason: 'bad_json' }; }
+      if (!res.ok) throw data || { ok: false, reason: 'http_error' };
+      return data;
+    }
+
+    async function refresh() {
+      try {
+        setStatus(globalStatus, 'Загрузка...', null);
+        const data = await api('/api/admin/list', { method: 'GET' });
+        renderLicenses(data.licenses || []);
+        renderSessions(data.sessions || []);
+        truncatedWarning.classList.toggle('hidden', !data.truncated);
+        setStatus(globalStatus, 'Обновлено', true);
+      } catch (e) {
+        setStatus(globalStatus, 'Ошибка: ' + (e && e.reason ? e.reason : 'request_failed'), false);
+      }
+    }
+
+    function renderLicenses(items) {
+      licensesBody.innerHTML = '';
+      for (const lic of items) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="mono">${esc(lic.licenseId || '')}</td>
+          <td class="mono" title="${esc(lic.keyHash || '')}">${esc(short(lic.keyHash || ''))}</td>
+          <td class="mono" title="${esc(lic.hwidHash || '')}">${esc(short(lic.hwidHash || ''))}</td>
+          <td>${esc(fmtTime(lic.expires || 0))}</td>
+          <td>${esc((lic.modules || []).join(', '))}</td>
+          <td>${lic.banned ? '<span class="err">true</span>' : '<span class="ok">false</span>'}</td>
+          <td>${esc(String(lic.activeSessions || 0))}</td>
+          <td>${esc(lic.maxSessions == null ? '' : String(lic.maxSessions))}</td>
+          <td><button class="danger" data-revoke="${esc(lic.licenseId || '')}">Отозвать</button></td>
+        `;
+        licensesBody.appendChild(tr);
+      }
+      licensesBody.querySelectorAll('[data-revoke]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const licenseId = btn.getAttribute('data-revoke');
+          if (!licenseId || !confirm('Отозвать лицензию ' + licenseId + '?')) return;
+          try {
+            await api('/api/revoke', { method: 'POST', body: JSON.stringify({ licenseId }) });
+            await refresh();
+          } catch (e) {
+            setStatus(globalStatus, 'Ошибка revoke: ' + (e && e.reason ? e.reason : 'request_failed'), false);
+          }
+        });
+      });
+    }
+
+    function renderSessions(items) {
+      sessionsBody.innerHTML = '';
+      for (const s of items) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="mono" title="${esc(s.jti || '')}">${esc(short(s.jti || ''))}</td>
+          <td class="mono">${esc(s.licenseId || '')}</td>
+          <td class="mono" title="${esc(s.hwidHash || '')}">${esc(short(s.hwidHash || ''))}</td>
+          <td>${esc(s.ip || '')}</td>
+          <td>${esc(fmtTime(s.lastSeen || 0))}</td>
+          <td>${esc(fmtEpochSec(s.exp || 0))}</td>
+          <td>${s.active ? '<span class="ok">true</span>' : '<span class="muted">false</span>'}</td>
+          <td><button class="danger" data-kill="${esc(s.jti || '')}">Завершить</button></td>
+        `;
+        sessionsBody.appendChild(tr);
+      }
+      sessionsBody.querySelectorAll('[data-kill]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const jti = btn.getAttribute('data-kill');
+          if (!jti) return;
+          try {
+            await api('/api/admin/kill-session', { method: 'POST', body: JSON.stringify({ jti }) });
+            await refresh();
+          } catch (e) {
+            setStatus(globalStatus, 'Ошибка kill-session: ' + (e && e.reason ? e.reason : 'request_failed'), false);
+          }
+        });
+      });
+    }
+
+    function esc(s) {
+      return String(s)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    document.getElementById('saveKeyBtn').addEventListener('click', () => {
+      setKey(adminKeyInput.value.trim());
+      setStatus(globalStatus, 'Ключ сохранён в sessionStorage', true);
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', refresh);
+
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        const name = tab.getAttribute('data-tab');
+        document.getElementById('tab-keys').classList.toggle('hidden', name !== 'keys');
+        document.getElementById('tab-sessions').classList.toggle('hidden', name !== 'sessions');
+      });
+    });
+
+    document.getElementById('createBtn').addEventListener('click', async () => {
+      try {
+        setStatus(createStatus, 'Создание...', null);
+        const module = document.getElementById('module').value.trim();
+        const expiresInput = document.getElementById('expires').value;
+        const hwid = document.getElementById('hwid').value.trim();
+        const maxSessions = Number(document.getElementById('maxSessions').value || '1');
+        const expires = expiresInput ? new Date(expiresInput).getTime() : NaN;
+        const body = { module, expires, maxSessions };
+        if (hwid) body.hwid = hwid;
+        const data = await api('/api/admin/create', { method: 'POST', body: JSON.stringify(body) });
+        createdKeyEl.textContent = data.key || '';
+        createdLicenseIdEl.textContent = data.licenseId || '';
+        createdKeyBox.classList.remove('hidden');
+        setStatus(createStatus, 'Лицензия создана', true);
+        await refresh();
+      } catch (e) {
+        setStatus(createStatus, 'Ошибка: ' + (e && e.reason ? e.reason : 'request_failed'), false);
+      }
+    });
+
+    document.getElementById('copyKeyBtn').addEventListener('click', async () => {
+      const value = createdKeyEl.textContent || '';
+      if (!value) return;
+      await navigator.clipboard.writeText(value);
+      setStatus(createStatus, 'Ключ скопирован', true);
+    });
+
+    adminKeyInput.value = getKey();
+    const d = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    document.getElementById('expires').value = d.toISOString().slice(0, 16);
+    refresh();
+  </script>
+</body>
+</html>
